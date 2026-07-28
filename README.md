@@ -32,7 +32,27 @@ Security:
 - Store tokens in GitHub Secrets; never commit tokens.
 
 Next improvements:
-- Support Google Sheets / direct spreadsheet polling
+- Support Google Sheets / direct spreadsheet polling (see below)
 - Per-site Netlify Site ID mapping
 - Better idempotency checks and conflict handling
 - Add unit tests and HTML snapshot testing
+
+Google Sheets integration
+
+To allow the bots to read spreadsheets directly, enable the Sheets API and provide service-account credentials. Two options supported:
+
+1) Service account JSON in an environment secret (recommended for CI):
+   - Create a service account in Google Cloud, give it the "Editor" or specific Sheets access, and create a JSON key.
+   - Share the Google Sheet with the service account email (viewer or editor depending on needs).
+   - Add the JSON contents as a repository secret named SHEETS_SERVICE_ACCOUNT_JSON (set to the whole JSON text).
+   - Run the reader: python bots/sheets_reader.py <SPREADSHEET_ID> "Sheet1!A1:Z"
+
+2) Local credentials file (developer):
+   - Download the service-account JSON and set GOOGLE_APPLICATION_CREDENTIALS to the file path on the machine running the bot.
+   - Run: python bots/sheets_reader.py <SPREADSHEET_ID> "Sheet1!A1:Z"
+
+Notes:
+- The sheets_reader writes a temporary CSV and delegates to bots/reader.process_csv so behavior matches CSV processing (branch + PR creation).
+- Install dependencies: pip install google-api-python-client google-auth google-auth-httplib2
+- For interactive OAuth flows, adjust the script; service accounts are simplest for automation.
+
