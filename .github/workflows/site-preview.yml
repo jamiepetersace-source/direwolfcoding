@@ -1,0 +1,48 @@
+name: Site preview and CI
+
+on:
+  pull_request:
+    paths:
+      - 'sites/**'
+      - 'templates/**'
+      - 'bots/**'
+
+jobs:
+  validate-and-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node (for netlify-cli)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install netlify-cli
+        run: npm ci --silent --no-audit || npm i -g netlify-cli
+
+      - name: Quick HTML check
+        run: |
+          echo "Running a lightweight HTML check..."
+          # install htmlhint if available
+          npm i -g htmlhint || true
+          if command -v htmlhint >/dev/null; then
+            npx htmlhint "sites/**/*.html" || true
+          else
+            echo "htmlhint not available; skipping"
+          fi
+
+      - name: Deploy preview to Netlify (draft)
+        if: secrets.NETLIFY_AUTH_TOKEN && secrets.NETLIFY_SITE_ID
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          # Deploy the whole sites/ folder as a draft (PR preview). Adjust per-site if needed.
+          npx netlify deploy --dir=sites --auth=$NETLIFY_AUTH_TOKEN --site=$NETLIFY_SITE_ID --message "PR preview $GITHUB_SHA" --json || true
+
+      - name: Post preview URL (best-effort)
+        if: always()
+        run: echo "If Netlify deployed, preview URL is in the previous step's JSON output. Configure a full preview step if desired."
