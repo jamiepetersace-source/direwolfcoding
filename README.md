@@ -21,15 +21,31 @@ Quickstart (local):
    ```
    This will create branches, push commits, and open PRs using `gh pr create`.
 
-GitHub Actions / Netlify:
-- Configure secrets in the repository settings:
-  - NETLIFY_AUTH_TOKEN
-  - NETLIFY_SITE_ID
-- The workflow `.github/workflows/site-preview.yml` runs on PRs touching `sites/`, `templates/`, or `bots/` and will attempt a draft Netlify deploy when the secrets are set.
+GitHub Actions workflows
+
+Two workflows included:
+
+1) site-preview.yml — Runs on PRs touching `sites/`, `templates/`, or `bots/`:
+   - Runs htmlhint (basic validation).
+   - Deploys a draft preview to Netlify (if secrets NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID are set).
+
+2) scheduled-sheets-sync.yml — Runs on a cron schedule (default: daily at 08:00 UTC):
+   - Fetches data from Google Sheets.
+   - Runs bots/sheets_reader.py to generate site content and open PRs.
+   - Can also be triggered manually with override inputs for the spreadsheet ID and range.
+
+Setup for scheduled syncs:
+- Set repo secrets:
+  - SHEETS_SERVICE_ACCOUNT_JSON (the service account JSON file contents)
+  - SHEETS_SPREADSHEET_ID (the Google Sheets ID)
+  - GITHUB_TOKEN (auto-provided by GitHub Actions, no need to set manually)
+- Ensure the service account has Editor or Viewer access to the spreadsheet (share the sheet with the service account email).
+- Adjust the cron schedule in scheduled-sheets-sync.yml if needed (see crontab.guru).
 
 Security:
 - Prefer creating a machine user or GitHub App for automation and grant it limited repo permissions.
 - Store tokens in GitHub Secrets; never commit tokens.
+
 
 Next improvements:
 - Support Google Sheets / direct spreadsheet polling (see below)

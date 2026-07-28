@@ -1,0 +1,62 @@
+name: Scheduled site builds from Google Sheets
+
+on:
+  schedule:
+    # Run daily at 08:00 UTC (adjust to your needs)
+    - cron: '0 8 * * *'
+  # Allow manual trigger from GitHub Actions tab
+  workflow_dispatch:
+    inputs:
+      spreadsheet_id:
+        description: 'Google Sheets ID (if different from default)'
+        required: false
+      sheet_range:
+        description: 'Sheet range (e.g. Sheet1!A1:Z), defaults to Sheet1!A1:Z'
+        required: false
+
+jobs:
+  build-from-sheets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install google-api-python-client google-auth google-auth-httplib2
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "site-bot"
+          git config --global user.email "bot@example.com"
+
+      - name: Run Google Sheets reader
+        env:
+          SHEETS_SERVICE_ACCOUNT_JSON: ${{ secrets.SHEETS_SERVICE_ACCOUNT_JSON }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Allow workflow_dispatch to override defaults
+          SPREADSHEET_ID="${{ github.event.inputs.spreadsheet_id }}" || SPREADSHEET_ID="${{ secrets.SHEETS_SPREADSHEET_ID }}"
+          SHEET_RANGE="${{ github.event.inputs.sheet_range }}" || SHEET_RANGE="Sheet1!A1:Z"
+          
+          if [ -z "$SPREADSHEET_ID" ]; then
+            echo "Error: SHEETS_SPREADSHEET_ID secret not set. Set it in repo Settings > Secrets."
+            exit 1
+          fi
+          
+          if [ -z "$SHEETS_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Error: SHEETS_SERVICE_ACCOUNT_JSON secret not set. Set it in repo Settings > Secrets."
+            exit 1
+          fi
+          
+          python bots/sheets_reader.py "$SPREADSHEET_ID" "$SHEET_RANGE"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Site build from Google Sheets completed."
+          echo "Check the GitHub repo for newly created PRs from the bot."
